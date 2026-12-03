@@ -14,6 +14,7 @@
 #include "eckit/io/FileHandle.h"
 #include "eckit/testing/Test.h"
 
+#include "odc/ODBAPISettings.h"
 #include "odc/api/Odb.h"
 #include "odc/api/odc.h"
 
@@ -1276,6 +1277,80 @@ CASE("Test Span interface with and without treatIntegersAsDoubles") {
 
         EXPECT(s.getIntegerValues("values") == std::set<long>({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}));
         EXPECT(s.getIntegerValues("restricted") == std::set<long>({0, 1}));
+
+        EXPECT(!reader.next());
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------
+
+CASE("Test SQL filtering with and without treatIntegersAsDoubles") {
+
+    // The SQL engine evaluates everything as doubles, so the query results must not depend on whether integers
+    // are decoded as int64_t (where the integer 1 is the denormal bit pattern 0x1) or as doubles.
+
+    std::vector<int64_t> RESTRICTED{1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0};
+    std::vector<int64_t> VALUES{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+
+    eckit::PathName path = "sql-filter-test-1";
+
+    {
+        odc::api::Settings::treatIntegersAsDoubles(false);
+
+        std::unique_ptr<eckit::DataHandle> dh(path.fileHandle());
+        dh->openForWrite(0);
+        eckit::AutoClose closer(*dh);
+
+        std::vector<odc::api::ColumnInfo> columns{
+            {"values@body", odc::api::ColumnType::INTEGER, sizeof(int64_t), {}},
+            {"restricted@hdr", odc::api::ColumnType::INTEGER, sizeof(int64_t), {}},
+        };
+        std::vector<odc::api::ConstStridedData> strides{
+            {&VALUES[0], VALUES.size(), sizeof(int64_t), sizeof(int64_t)},
+            {&RESTRICTED[0], RESTRICTED.size(), sizeof(int64_t), sizeof(int64_t)},
+        };
+
+        odc::api::encode(*dh, columns, strides);
+    }
+
+    const std::set<long> RESTRICTED_VALUES{1, 2, 3, 4, 6, 9};
+    const std::set<long> UNRESTRICTED_VALUES{5, 7, 8, 10, 11, 12};
+
+    struct Query {
+        std::string sql;
+        std::set<long> expected;
+    };
+    const std::vector<Query> queries{
+        {"select * where restricted = 1", RESTRICTED_VALUES},
+        {"select * where restricted = 0", UNRESTRICTED_VALUES},
+        {"select * where restricted <> 1", UNRESTRICTED_VALUES},
+        {"select * where restricted > 0", RESTRICTED_VALUES},
+        {"select * where restricted = 0 or restricted is null", UNRESTRICTED_VALUES},
+    };
+
+    for (bool asDoubles : {false, true}) {
+        odc::api::Settings::treatIntegersAsDoubles(asDoubles);
+
+        std::unique_ptr<eckit::DataHandle> dh(path.fileHandle());
+        dh->openForRead();
+        eckit::AutoClose closer(*dh);
+
+        odc::api::Reader reader(*dh, /* aggregated */ true);
+        odc::api::Frame frame = reader.next();
+        EXPECT(frame.rowCount() == RESTRICTED.size());
+
+        for (const auto& query : queries) {
+            odc::api::Frame filtered = frame.filter(query.sql);
+
+            // The setting of the caller must be unaffected, and the filtered frame decodes accordingly
+            EXPECT(odc::ODBAPISettings::instance().integersAsDoubles() == asDoubles);
+
+            ASSERT(filtered);
+            EXPECT(filtered.rowCount() == query.expected.size());
+
+            odc::api::Span s = filtered.span(std::vector<std::string>({"values", "restricted"}), /* onlyConst */ false);
+            EXPECT(s.getIntegerValues("values") == query.expected);
+        }
 
         EXPECT(!reader.next());
     }

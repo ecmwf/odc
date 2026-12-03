@@ -687,12 +687,45 @@ void encode(DataHandle& out, const std::vector<ColumnInfo>& columns, const std::
 }
 
 
+namespace {
+
+/// Temporarily overrides the (per-thread) treatIntegersAsDoubles setting, restoring it on destruction
+class IntegersAsDoublesGuard {
+public:
+
+    explicit IntegersAsDoublesGuard(bool flag) : previous_(ODBAPISettings::instance().integersAsDoubles()) {
+        ODBAPISettings::instance().treatIntegersAsDoubles(flag);
+    }
+
+    ~IntegersAsDoublesGuard() { ODBAPISettings::instance().treatIntegersAsDoubles(previous_); }
+
+    IntegersAsDoublesGuard(const IntegersAsDoublesGuard&)            = delete;
+    IntegersAsDoublesGuard& operator=(const IntegersAsDoublesGuard&) = delete;
+
+private:
+
+    bool previous_;
+};
+
+}  // namespace
+
 size_t filter(const std::string& sql, eckit::DataHandle& in, eckit::DataHandle& out) {
 
     if (sql.empty()) {
         in.saveInto(out);
     }
     else {
+        // The SQL engine models every numeric value as a double, and evaluates expressions (comparisons, functions,
+        // arithmetic) on that basis. It is not aware of the int64_t in-memory representation of integer columns that
+        // is selected by treatIntegersAsDoubles(false). In that mode the integer 1 is held as the bit pattern 0x1,
+        // which is a denormal double. So 'x = 1' never matches, and 'x = 0' only matches by virtue of 0 and 0.0 sharing
+        // the same bits (and then matches everything if the platform flushes denormals to zero).
+        //
+        // The data crossing this function (in and out) is encoded ODB-2, where the in-memory representation does not
+        // matter, so we always run the query with integers-as-doubles. The (32-bit) integers are exactly representable
+        // as doubles, so nothing is lost. Frames read from the output are decoded according to the caller's setting.
+        const IntegersAsDoublesGuard guard(true);
+
         odc::Select odb(sql, in);
         odc::Select::iterator it  = odb.begin();
         odc::Select::iterator end = odb.end();
