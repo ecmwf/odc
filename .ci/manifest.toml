@@ -193,6 +193,7 @@ compiler-inputs = ["cxx-compiler", "rust-compiler"]
 allow-stale-deps = true
 
 [matrix.rust-publish]
+ci = false
 packages = ["odc-crates"]
 publishes = false
 
