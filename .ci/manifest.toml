@@ -193,12 +193,14 @@ compiler-inputs = ["cxx-compiler", "rust-compiler"]
 allow-stale-deps = true
 
 [matrix.rust-publish]
+ci = false
 packages = ["odc-crates"]
 publishes = false
 
 [[matrix.rust-publish.include]]
 job-script = "./.ci/rust-publish.sh.j2"
-runs-on = "arc-runner-very-large"
+# runs-on = "arc-runner-very-large"
+runs-on = "ubuntu-latest"
 cxx-compiler = "g++-13"
 c-compiler = "gcc-13"
 rust-compiler = "rust-1.90"
