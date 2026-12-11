@@ -58,22 +58,22 @@ jobs:
           client-id: ${{ vars.CI_READER_APP_CLIENT_ID }}
           private-key: ${{ secrets.CI_READER_APP_PRIVATE_KEY }}
           repositories: ecbuild,eckit,odc,stack-dependencies
-          permissions: contents:read actions:read
+          permissions: contents:read actions:read pull-requests:read
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - id: r
         uses: ecmwf/ci-infrastructure/actions/resolve-deps@main
         with:
-          matrix: build,fortran,build-hpc,rust,rust-publish
+          matrix: build,fortran,build-hpc,rust
           token: ${{ steps.mint.outputs.token }}
           rebuild-missing: 'true'
-      - name: Wait for the deps of build, fortran, rust-publish
+      - name: Wait for the deps of build, fortran
         if: steps.r.outputs.dispatch-plans == '[]'
         uses: ecmwf/ci-infrastructure/actions/wait-for-deps@main
         with:
           matrix: ${{ steps.r.outputs.json }}
-          kinds: build,fortran,rust-publish
+          kinds: build,fortran
           token: ${{ steps.mint.outputs.token }}
     name: resolve + wait-build
 
@@ -305,47 +305,6 @@ jobs:
           package: odc
           cmake-prefix-path: ${{ steps.deps.outputs.cmake-prefix-path }}
 
-  rust-publish:
-    needs: [ci-approval, resolve, rebuild-producers, pre-commit]
-    name: rust-publish (${{ matrix._resolved['job-name'] }})
-    runs-on: ${{ matrix['runs-on'] }}
-    container:
-      image: ${{ matrix.container || '' }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.resolve.outputs.matrices).rust-publish }}
-    steps:
-      - name: Announce image
-        uses: ecmwf/ci-infrastructure/actions/announce-image@main
-      - id: mint
-        uses: ecmwf/ci-infrastructure/actions/mint-token@main
-        with:
-          client-id: ${{ vars.CI_READER_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_READER_APP_PRIVATE_KEY }}
-          repositories: ecbuild,eckit,odc,stack-dependencies
-          permissions: contents:read actions:read
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Fetch resolved deps
-        id: deps
-        uses: ecmwf/ci-infrastructure/actions/fetch-deps@main
-        with:
-          deps-json: ${{ toJSON(matrix._resolved.deps) }}
-          token: ${{ steps.mint.outputs.token }}
-      - name: Print dependency table
-        uses: ecmwf/ci-infrastructure/actions/print-dep-table@main
-        with:
-          resolved: ${{ toJSON(matrix._resolved) }}
-      - name: Run
-        id: build
-        uses: ecmwf/ci-infrastructure/actions/run-job-script@main
-        with:
-          job-script: ${{ matrix.job-script }}
-          matrix-leg: ${{ toJSON(matrix) }}
-          package: odc
-          cmake-prefix-path: ${{ steps.deps.outputs.cmake-prefix-path }}
-
   collect-result-hpc:
     name: collect HPC results
     if: always() && needs['hpc-gate'].outputs.run == 'true'
@@ -362,7 +321,7 @@ jobs:
   ci-result:
     name: collect results
     if: always()
-    needs: [ci-approval, hpc-gate, pre-commit, resolve, build, fortran, rust, rust-publish]
+    needs: [ci-approval, hpc-gate, pre-commit, resolve, build, fortran, rust]
     runs-on: ubuntu-latest
     permissions:
       statuses: write
