@@ -233,6 +233,8 @@ public:  // methods
     /** Filters current frame according to an SQL-like query and returns another frame object
      *  (which owns its own attached memory buffer)
      *  buffer
+     * \note The query is evaluated independently of Settings::treatIntegersAsDoubles. The returned frame is decoded
+     *       according to the setting in force when the frame is returned.
      * \param sql SQL query
      * \returns Frame object attached to a memory buffer
      */
@@ -366,6 +368,8 @@ void encode(eckit::DataHandle& out, const std::vector<ColumnInfo>& columns, cons
 /** Filters ODB-2 data according to an SQL-like query and writes result into another data handle
  * \note Depending on the query, SQL filtering may not be appropriate to do on a per-Frame basis, as aggregate
  *       values won't behave properly. This function allows filtering of an entire data stream.
+ * \note The query is evaluated independently of Settings::treatIntegersAsDoubles, as the data in and out are encoded
+ *       ODB-2 streams.
  * \param sql SQL query
  * \param in Source data handle
  * \param out Target data handle
