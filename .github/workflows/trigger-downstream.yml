@@ -510,8 +510,16 @@ jobs:
 
   multio:
     name: multio
-    needs: [ci-approval, context, label-gate, validate, resolve, rebuild-producers, fdb]
-    if: ${{ (!cancelled() && !failure() && needs['validate'].result == 'success' && needs['resolve'].result == 'success' && needs['fdb'].result == 'success') && needs['label-gate'].outputs.run == 'true' && (needs['label-gate'].outputs.depth == 'all' || needs['label-gate'].outputs.depth >= 3) && !contains(needs['label-gate'].outputs.quarantined, ',multio,') }}
+    needs:
+      - ci-approval
+      - context
+      - label-gate
+      - validate
+      - resolve
+      - rebuild-producers
+      - fdb
+      - metkit
+    if: ${{ (!cancelled() && !failure() && needs['validate'].result == 'success' && needs['resolve'].result == 'success' && needs['fdb'].result == 'success' && needs['metkit'].result == 'success') && needs['label-gate'].outputs.run == 'true' && (needs['label-gate'].outputs.depth == 'all' || needs['label-gate'].outputs.depth >= 3) && !contains(needs['label-gate'].outputs.quarantined, ',multio,') }}
     uses: ecmwf/multio/.github/workflows/cross-repo-trigger.yml@develop
     permissions:
       actions: read
