@@ -1,6 +1,6 @@
-# BEGIN org baseline: maintainers own .github/, .ci/ and CODEOWNERS
-/.github/ @mcocdawc
-/.ci/ @mcocdawc
-/CODEOWNERS @mcocdawc
-/docs/CODEOWNERS @mcocdawc
+# BEGIN org baseline: maintainers own .github/ and CODEOWNERS (ci-infrastructure scripts/apply-codeowners.sh)
+/.github/ @simondsmart @jharwood0 @mcocdawc
+/.ci/ @simondsmart @jharwood0 @mcocdawc
+/CODEOWNERS @simondsmart @jharwood0
+/docs/CODEOWNERS @simondsmart @jharwood0
 # END org baseline
