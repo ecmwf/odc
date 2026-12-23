@@ -17,7 +17,7 @@ repos:
         types_or: [c, c++]
 
   - repo: https://github.com/ecmwf/ci-infrastructure
-    rev: 63a32e7610b24cf996b2fb07e600568c6652a13f
+    rev: e11eb738ad115825b71e5ed0f4eb3e9ed7bebfda
     hooks:
       - id: check-ci-approval
       - id: check-ci-result
